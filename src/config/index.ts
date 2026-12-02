@@ -34,7 +34,7 @@ export const DEFAULT_CONFIG: GovrnConfig = {
  * Normalizes directory paths to use posix separators and end with a slash if appropriate.
  */
 export function normalizeAgentsPath(p: string): string {
-  let normalized = p.replace(/\\/g, '/').trim();
+  let normalized = p.replaceAll('\\', '/').trim();
   if (normalized.startsWith('./')) {
     normalized = normalized.slice(2);
   }
@@ -48,10 +48,10 @@ export function normalizeAgentsPath(p: string): string {
  * Loads and validates .govrnrc.json from the workspace root.
  * Merges loaded values with defaults and runtime overrides.
  */
-export async function loadConfig(
+export function loadConfig(
   workspaceRoot: string,
   overrides?: Partial<GovrnConfig>
-): Promise<GovrnConfig> {
+): GovrnConfig {
   const configPath = path.resolve(workspaceRoot, '.govrnrc.json');
   let rawJson: unknown = {};
 
@@ -61,7 +61,9 @@ export async function loadConfig(
       rawJson = JSON.parse(fileContent);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      throw new Error(`Failed to parse .govrnrc.json at ${configPath}: ${message}`);
+      throw new Error(`Failed to parse .govrnrc.json at ${configPath}: ${message}`, {
+        cause: err,
+      });
     }
   }
 
@@ -86,7 +88,7 @@ export async function loadConfig(
   const merged: GovrnConfig = {
     agentsPath,
     topology: overrides?.topology ?? data.topology,
-    orchestratorFile: orchestratorFile.replace(/\\/g, '/'),
+    orchestratorFile: orchestratorFile.replaceAll('\\', '/'),
     customTools: overrides?.customTools ?? data.customTools,
     maxTokens: overrides?.maxTokens ?? data.maxTokens,
     strictGlobs: overrides?.strictGlobs ?? data.strictGlobs,

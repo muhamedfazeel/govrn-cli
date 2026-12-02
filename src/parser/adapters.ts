@@ -69,7 +69,10 @@ export function resolveAdapters(config: GovrnConfig): ToolAdapter[] {
   }
 
   // Always include SSOT adapter for the designated agentsPath
-  const ssotPattern = `${config.agentsPath.replace(/\/+$/, '')}/**/*`;
+  const ssotBase = config.agentsPath.endsWith('/')
+    ? config.agentsPath.slice(0, -1)
+    : config.agentsPath;
+  const ssotPattern = `${ssotBase}/**/*`;
   adapters.push({
     name: 'ssot',
     description: `Centralized Single Source of Truth (${config.agentsPath})`,

@@ -3,6 +3,7 @@ import { Command } from 'commander';
 export * from './types/index.js';
 export * from './utils/fs.js';
 export * from './utils/logger.js';
+export * from './reporters/sarif.js';
 
 const program = new Command();
 

@@ -13,6 +13,21 @@ export interface FrontmatterResult {
  * Extracts and parses YAML frontmatter from rule files.
  * Reports syntax errors as error diagnostics.
  */
+function extractGlobs(data: Record<string, unknown>): string[] {
+  const globs: string[] = [];
+
+  for (const field of ['globs', 'fileMatch']) {
+    const value = data[field];
+    if (Array.isArray(value)) {
+      globs.push(...value.map((item) => String(item).trim()).filter(Boolean));
+    } else if (typeof value === 'string') {
+      globs.push(...value.split(/[\n,]/).map((item) => item.trim()).filter(Boolean));
+    }
+  }
+
+  return globs;
+}
+
 export function parseFrontmatter(fileRelativePath: string, rawContent: string): FrontmatterResult {
   const diagnostics: Diagnostic[] = [];
   let data: Record<string, unknown> = {};
@@ -47,24 +62,7 @@ export function parseFrontmatter(fileRelativePath: string, rawContent: string): 
   }
 
   // Extract globs from known frontmatter fields (Cursor .mdc, Kiro, etc.)
-  if (data.globs) {
-    if (Array.isArray(data.globs)) {
-      globs.push(...data.globs.map((g) => String(g).trim()).filter(Boolean));
-    } else if (typeof data.globs === 'string') {
-      // Could be comma or newline separated
-      const split = data.globs.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
-      globs.push(...split);
-    }
-  }
-
-  if (data.fileMatch) {
-    if (Array.isArray(data.fileMatch)) {
-      globs.push(...data.fileMatch.map((g) => String(g).trim()).filter(Boolean));
-    } else if (typeof data.fileMatch === 'string') {
-      const split = data.fileMatch.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
-      globs.push(...split);
-    }
-  }
+  globs.push(...extractGlobs(data));
 
   return {
     data,

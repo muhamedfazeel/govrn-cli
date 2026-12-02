@@ -1,10 +1,16 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { fromMarkdown } from 'mdast-util-from-markdown';
 import { parseFrontmatter } from '../src/parser/frontmatter.js';
 import { extractFilePointers } from '../src/parser/markdown.js';
 import { generateSarif } from '../src/reporters/sarif.js';
 import { resolveAdapters } from '../src/parser/adapters.js';
 import { DEFAULT_CONFIG } from '../src/config/index.js';
 import type { Diagnostic } from '../src/types/index.js';
+
+vi.mock('mdast-util-from-markdown', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('mdast-util-from-markdown')>();
+  return { ...actual, fromMarkdown: vi.fn(actual.fromMarkdown) };
+});
 
 describe('Frontmatter Parser', () => {
   it('parses valid YAML frontmatter and extracts globs and description', () => {
@@ -34,6 +40,22 @@ Body`;
     expect(res.globs).toEqual(['*.ts', '*.tsx', '*.jsx']);
   });
 
+  it('handles fileMatch arrays and strings', () => {
+    const arrayResult = parseFrontmatter('array.mdc', `---
+fileMatch:
+  - src/**/*.ts
+  - " lib/**/*.ts "
+---
+Body`);
+    expect(arrayResult.globs).toEqual(['src/**/*.ts', 'lib/**/*.ts']);
+
+    const stringResult = parseFrontmatter('string.mdc', `---
+fileMatch: "*.js, *.jsx, *.vue"
+---
+Body`);
+    expect(stringResult.globs).toEqual(['*.js', '*.jsx', '*.vue']);
+  });
+
   it('emits error diagnostic on malformed YAML syntax', () => {
     const raw = `---
 description: [unclosed array
@@ -48,6 +70,25 @@ Body`;
 });
 
 describe('Markdown AST Pointer Extractor', () => {
+  it('uses the regex fallback when AST parsing throws', () => {
+    vi.mocked(fromMarkdown).mockImplementationOnce(() => {
+      throw new Error('AST unavailable');
+    });
+
+    const pointers = extractFilePointers(
+      `[local](docs/local.md) [external](mailto:test@example.com)
+@.ai/rules/api.md
+.ai/skills/test.md`,
+      '.ai/'
+    );
+
+    expect(pointers.map((pointer) => pointer.target)).toEqual([
+      'docs/local.md',
+      '.ai/rules/api.md',
+      '.ai/skills/test.md',
+    ]);
+  });
+
   it('extracts markdown links, @path imports, and explicit .ai references', () => {
     const body = `
 # Project Rules
